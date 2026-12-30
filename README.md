@@ -1,46 +1,129 @@
-# AuraTrip AI · Travel operations API
+# AuraTrip AI · Travel planning API
 
-[Frontend and sample CSV](https://github.com/anupkr11/AuraTrip-AI/tree/feature/travel-ops) · [Pilot walkthrough](#pilot-walkthrough)
+[![API checks](https://github.com/anupkr11/AuraTrip-AI_Backend/actions/workflows/test.yml/badge.svg?branch=main)](https://github.com/anupkr11/AuraTrip-AI_Backend/actions/workflows/test.yml)
 
-A simulated corporate travel deployment. Managers can test a policy against historical expenses, require independent approval and reopen affected requests after a delay. No reservations, payments or employee messages are sent.
+[Live app](https://aura-trip-ai.vercel.app/) · [Frontend and sample itinerary](https://github.com/anupkr11/AuraTrip-AI) · [Service health](https://auratrip-ai-backend.onrender.com/health) · [API reference](#api-reference)
 
-## Pilot walkthrough
+This Node.js and Express service runs two workflows. **Personal planning** turns a prompt into a timed itinerary with a calculated group budget. **Travel operations** lets organizations replay expense reports, publish spending limits and review trip requests. The model drafts travel suggestions. Application code calculates totals and enforces approvals.
 
-Use Node 22.15+ and npm. Run `npm ci`, then `npm run pilot`. The API binds to 127.0.0.1:5319, starts a disposable MongoDB instance and disables external model calls. The first run downloads a MongoDB binary. Stopping the process discards the workspace. Start the paired frontend on localhost:3000 with VITE_API_URL=http://127.0.0.1:5319.
+## Planning pipeline
 
-1. Register an owner. Create a workspace and open Shadow pilot. Load the synthetic sample.
-2. Inspect the column mapping and run evaluation. Default caps produce five valid rows, two flags, four agreements out of five comparisons and ₹4,500 above nightly caps. Jaipur has a missing rate. Delhi disagrees with its historical label because total spend exceeds ₹25,000.
-3. Publish the automated mode with a ₹3,000 nightly cap. Submit Pune, two nights at ₹2,800 plus ₹12,000 transport. The ₹17,600 request qualifies.
-4. Simulate an overnight delay in Pune. The revised ₹20,400 proposal needs human review even though it is within limits.
-5. Register another account and assign it manager access by exact username. Review as that manager, then refresh the owner view. Switch to shadow to pause further trip writes.
+```mermaid
+flowchart TD
+    A[Authenticated request] --> B[Flight routes]
+    A --> C[Hotel search]
+    B --> D[Structured itinerary]
+    C --> D
+    D --> E[Validate stops and costs]
+    E --> F[Convert currency and total the trip]
+    F --> G[Render Markdown summary]
+    G --> H[Save under account ID]
+    G --> I[Return JSON or stream events]
+```
 
-## Deployment and API
+1. [LangGraph](src/graph/travelGraph.js) starts AviationStack and Tavily lookups in parallel. Flight lookup requires an airport pair such as `DEL to BOM`. Route records do not establish date-specific availability or fares.
+2. [The itinerary agent](src/agents/itineraryAgent.js) requests daily stops and itemized costs from Groq. It makes up to two attempts to repair invalid output or find a lower-cost option. If neither attempt is valid, generation fails before the plan is saved.
+3. [Planning rules](src/agents/plan.js) check recognized durations, party sizes and time constraints. They sort stops, remove conflicting suggestions and exclude a room charge on checkout day. Explicit flight requests with a specified departure time can reserve a four-hour transfer and check-in buffer.
+4. [Currency conversion](src/currency.js) uses dated ECB reference rates. The service rounds displayed cost items before adding them. Daily costs cover lodging, meals, local rides and activities. The group total adds long-distance transport once.
+5. [The final step](src/agents/finalAgent.js) renders the checked figures directly. A plan over budget displays its shortfall and, where possible, a daily target after accommodation and long-distance travel.
 
-For persistent data set MONGODB_URI and a strong, unique JWT_SECRET, then run `npm start`. Never use production credentials for a pilot. Set OPS_AI=true and GROQ_API_KEY only with authorization to share column names and policy excerpts with Groq. OPS_MODEL overrides the default model. The personal planner separately uses GROQ_API_KEY, TAVILY_API_KEY and AVIATIONSTACK_API_KEY. Flight lookup requires an explicit airport pair such as DEL to BOM. It checks routes, not date-specific fares.
+Prices, opening hours and transfer times remain estimates. The service does not verify every route or book travel.
 
-The planner uses Groq openai/gpt-oss-20b by default. Override with GROQ_MODEL. Both trip endpoints and history require a verified account. Old username-only records stay in MongoDB and are excluded because their ownership cannot be verified.
+## Run a disposable pilot
 
-Use the token from POST /api/auth/login as a Bearer token. Operations paths below are relative to /api/ops.
+Use Node.js 22.15+ and npm.
+
+```sh
+git clone https://github.com/anupkr11/AuraTrip-AI_Backend.git
+cd AuraTrip-AI_Backend
+npm ci
+npm run pilot
+```
+
+The [pilot](scripts/pilot.js) listens at `http://127.0.0.1:5319`. It starts a temporary MongoDB instance and generates a session secret. The first run may download a MongoDB binary. Stopping the process discards the data.
+
+Live model, hotel and flight calls are disabled. Personal planning returns a demo message. The exchange-rate endpoint can still contact the ECB. Follow the [frontend setup](https://github.com/anupkr11/AuraTrip-AI#run-locally) to try the approval workflow with synthetic records.
+
+## Configuration
+
+For persistent storage and live itineraries, create a local `.env` in this repository. Set the following variables and run `npm start`. Use `npm run dev` for automatic restarts. Keep credentials out of Git and the frontend.
+
+| Variable | Purpose |
+| --- | --- |
+| `MONGODB_URI` | MongoDB connection for accounts, plans and workspaces |
+| `JWT_SECRET` | Strong, unique signing secret required by protected endpoints |
+| `PORT` | HTTP port, default `5000` |
+| `GROQ_API_KEY` | Enables itinerary generation |
+| `GROQ_MODEL` | Defaults to `openai/gpt-oss-20b` |
+| `AVIATIONSTACK_API_KEY` | Enables flight route lookup |
+| `TAVILY_API_KEY` | Enables hotel search |
+| `OPS_AI` | Set to `true` only when authorized to send headers or policy excerpts to Groq |
+| `OPS_MODEL` | Optional override for operations AI. Falls back to the planner model |
+
+Point the frontend at the server using `VITE_API_URL=http://localhost:5000` for the default local port.
+
+## API reference
+
+Requests use JSON. Register with `POST /api/auth/register` using `username`, `email` and `password`. Sign in at `POST /api/auth/login` using `emailOrUsername` and `password`. Send the returned `user.token` as `Authorization: Bearer <token>` on authenticated requests.
 
 | Method and path | Behavior |
 | --- | --- |
-| GET / or POST / | List memberships or create with name |
-| GET /:id | Current snapshot, employees see only their trips |
-| POST /:id/member | Owner assigns username and access (employee or manager) |
-| POST /:id/config | Publish version, nightly, threshold, pages and mode |
-| POST /:id/search | Retrieve up to three keyword matches by page. Optional ai requests a grounded answer |
-| POST /:id/map | Suggest field mappings from headers via Groq |
-| POST /:id/replay | Evaluate rows without persisting them |
-| POST /:id/trips | Submit destination, nights, nightly and fare in whole INR |
-| POST /:id/decision | Reviewer sends id, status and reason |
-| POST /:id/disruption | Reopen all approved trips matching destination |
+| `GET /health` | Service status on the persistent server |
+| `GET /api/rates` | Public reference date and rates relative to EUR |
+| `GET /api/auth/me` | Signed-in account |
+| `POST /api/plan-trip` | Returns `success`, `data` and `savedId`. A null ID means the plan was not saved |
+| `POST /api/plan-trip/stream` | Same request body, with server-sent events |
+| `GET /api/history` | Up to 20 recent plans owned by the signed-in account |
 
-## Design and boundaries
+### Example trip request
 
-The personal planner streams compiled LangGraph updates. Operations uses a separate durable MongoDB state machine. A model cannot authorize spend. The owner confirms numeric rules independently of uploaded PDF text. Reviewers cannot decide their own requests. Concurrent writes use optimistic version checks. On HTTP 409 refresh before retrying.
+Send this body to either planning endpoint.
 
-Historical replay compares rule outcomes against supplied clear/review labels. Agreement excludes malformed and unlabelled rows. Hotel excess equals the positive rate difference times nights. It is an estimate, not verified savings or a model accuracy score.
+```json
+{
+  "userQuery": "DEL to BOM for 3 days, 2 adults under INR 25000 total including return flights. Vegetarian meals. Arrive 2pm, leave 5pm.",
+  "currency": "INR"
+}
+```
 
-This pilot caps each workspace at 500 requests, ten delay revisions per request and 200 recent audit events. Policies are version tagged, without a full document archive. Use synthetic data. Before real deployment add retention controls, revocation, tenant-specific rate limits, idempotent external booking adapters and immutable audit storage. The original personal trip history is outside workspace authorization.
+The currency defaults to INR. Supported codes are INR, USD, EUR, GBP, JPY, AUD, CAD, SGD, THB and CHF. An unsupported code returns HTTP 400.
 
-Run `npm test` for graph, evaluation and MongoDB integration tests.
+For streaming, use a POST-capable client such as `fetch`. The stream begins with `start`. Each `update` contains `agentName` and `state`. The first two lookups may finish in either order. Read `finalState` and `savedId` from `complete`. Handle `error` separately and treat a disconnect before completion as an interrupted request.
+
+### Travel operations
+
+All paths below are relative to `/api/ops`. Every request requires authentication. Membership determines which workspace records the caller may read or change.
+
+| Method and path | Behavior |
+| --- | --- |
+| `GET /` · `POST /` | List memberships or create a workspace with `name` |
+| `GET /:id` | Read a snapshot. Employees see only their own requests |
+| `POST /:id/member` | Admin assigns a registered `username` the `employee` or `manager` role through `access` |
+| `POST /:id/config` | Admin publishes `version`, `nightly`, `threshold`, `pages` and `mode` |
+| `POST /:id/search` | Search policy pages by `question`. Optional `ai` requests an answer grounded in excerpts |
+| `POST /:id/map` | Suggest field mappings from `headers` with operations AI enabled |
+| `POST /:id/replay` | Evaluate historical `rows` without saving them |
+| `POST /:id/trips` | Submit `destination`, `nights`, `nightly` and `fare` in whole INR |
+| `POST /:id/decision` | Record `id`, `status` and `reason` for a pending request |
+| `POST /:id/disruption` | Simulate an overnight delay for all approved trips matching `destination` |
+
+**Shadow** pauses trip submissions and decisions while allowing historical evaluation. **Assisted** requires independent review for every new request. **Automated** approves requests within both limits. Reviewers cannot approve their own requests. An overnight delay preserves the previous estimate and returns affected trips to review. On a version conflict (HTTP 409), refresh before retrying.
+
+## Reproduce the pilot results
+
+Use the [six-row CSV](https://github.com/anupkr11/AuraTrip-AI/blob/main/public/pilot.csv) with the default ₹3,000 nightly cap and ₹25,000 trip threshold.
+
+| Expected result | Explanation |
+| --- | --- |
+| 5 valid rows | Jaipur lacks a nightly rate |
+| 2 flagged trips | Mumbai exceeds the hotel cap. Delhi exceeds the trip threshold |
+| 4 of 5 labels agree | Delhi was labelled clear in the sample |
+| ₹4,500 above nightly limits | Mumbai exceeds the cap by ₹1,500 for three nights |
+
+Agreement compares rule outcomes with known historical labels. Hotel excess is a potential reduction, not realized savings. Policy documents support retrieval. The owner sets enforceable numeric limits separately.
+
+## Tests and boundaries
+
+Run `npm test` for [plan validation](test/plan.test.js), [currency checks](test/currency.test.js) and [MongoDB integration tests](test/ops.test.js). [GitHub Actions](.github/workflows/test.yml) runs the suite on pushes and pull requests.
+
+Personal history is scoped to the authenticated account ID. Legacy username-only records remain excluded because ownership cannot be verified. Workspaces use optimistic concurrency and retain up to 500 requests, ten delay revisions per trip and 200 recent activity entries. Use synthetic pilot data. The simulator does not monitor real disruptions or send notifications.
