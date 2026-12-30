@@ -9,15 +9,21 @@ export async function searchFlights(query) {
   }
 
   const route = query.match(/\b([A-Z]{3})\s*(?:->|→|to|-)\s*([A-Z]{3})\b/);
-  if (!route) return "No verified flights. Specify airport codes like DEL to BOM.";
+  if (!route)
+    return "No verified flights. Specify airport codes like DEL to BOM.";
   try {
-    const response = await axios.get("https://api.aviationstack.com/v1/flights", {
-      params: {
-        dep_iata: route[1], arr_iata: route[2],
-        access_key: apiKey,
-        limit: 5,
+    const response = await axios.get(
+      "https://api.aviationstack.com/v1/flights",
+      {
+        timeout: 6000,
+        params: {
+          dep_iata: route[1],
+          arr_iata: route[2],
+          access_key: apiKey,
+          limit: 5,
+        },
       },
-    });
+    );
 
     const data = response.data;
     if (data && data.data && data.data.length > 0) {
@@ -34,6 +40,6 @@ export async function searchFlights(query) {
     return "No flight records retrieved from AviationStack for this query.";
   } catch (error) {
     console.error("AviationStack API Error:", error.message);
-    return `Flight Search Note: Unable to query AviationStack API live (${error.message}). Suggested standard carriers evaluated for query: '${query}'.`;
+    return "Flight lookup unavailable. No verified flights.";
   }
 }

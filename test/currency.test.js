@@ -1,10 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {
-  currencies,
-  parseRates,
-  currencyInstruction,
-} from "../src/currency.js";
+import { currencies, parseRates } from "../src/currency.js";
 import { runTravelPipeline } from "../src/graph/travelGraph.js";
 test("rate feed is dated and complete", () => {
   const xml =
@@ -27,5 +23,4 @@ test("all agent updates carry the selected currency", async () => {
   const updates = [];
   await runTravelPipeline("Paris", (_, s) => updates.push(s.currency), "GBP");
   assert.deepEqual(updates, Array(4).fill("GBP"));
-  assert.match(currencyInstruction(), /INR/);
 });

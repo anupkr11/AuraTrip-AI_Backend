@@ -1,5 +1,4 @@
 import { tavily } from "@tavily/core";
-import axios from "axios";
 
 export async function tavilySearch(query) {
   const apiKey = process.env.TAVILY_API_KEY;
@@ -11,7 +10,13 @@ export async function tavilySearch(query) {
 
   try {
     const tvly = tavily({ apiKey });
-    const response = await tvly.search(query, { maxResults: 5 });
+    let timer;
+    const response = await Promise.race([
+      tvly.search(query, { maxResults: 4 }),
+      new Promise((_, reject) => {
+        timer = setTimeout(() => reject(Error("Hotel lookup timed out")), 8000);
+      }),
+    ]).finally(() => clearTimeout(timer));
 
     if (response && response.results) {
       const results = response.results.map((r, i) => {
@@ -29,6 +34,6 @@ export async function tavilySearch(query) {
     return "No search results returned by Tavily.";
   } catch (error) {
     console.error("Tavily API Error:", error.message);
-    return `Hotel Search Note: Tavily API query encountered an error (${error.message}). Recommended top-rated stay options evaluated for: '${query}'.`;
+    return "Hotel lookup unavailable. No verified hotels.";
   }
 }

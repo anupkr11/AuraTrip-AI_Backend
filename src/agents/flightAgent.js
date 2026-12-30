@@ -4,11 +4,7 @@ export async function flightAgent(state) {
   const query = state.userQuery;
   const flightData = await searchFlights(query);
   return {
-    ...state,
     flightResults: flightData,
-    messages: [
-      ...(state.messages || []),
-      { role: "assistant", content: "Flight results fetched successfully." }
-    ]
+    messages: [{ role: "assistant", content: "Flight lookup finished." }],
   };
 }
