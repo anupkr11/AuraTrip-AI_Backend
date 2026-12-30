@@ -115,7 +115,7 @@ export async function suggest(task, data) {
   });
   try {
     const result = await groq.chat.completions.create({
-      model: process.env.OPS_MODEL || "llama-3.3-70b-versatile",
+      model: process.env.OPS_MODEL || process.env.GROQ_MODEL || "openai/gpt-oss-20b",
       messages: [
         {
           role: "system",
