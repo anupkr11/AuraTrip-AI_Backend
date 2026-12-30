@@ -1,3 +1,4 @@
+import {rates} from "../currency.js";
 import { protect } from "../middleware/authMiddleware.js";
 import express from "express";
 import {
@@ -18,6 +19,7 @@ function requireAccount(req, res, next) {
 
 router.post("/plan-trip", protect, requireAccount, planTrip);
 router.post("/plan-trip/stream", protect, requireAccount, planTripStream);
+router.get("/rates",rates);
 router.get("/history", protect, requireAccount, getTripHistory);
 
 export default router;

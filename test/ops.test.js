@@ -66,12 +66,21 @@ test("tenant boundaries, independent approval, simulation and rollback to shadow
     async () => {
       const planner = request(express().use(express.json()).use(tripRoutes));
       await planner.get("/history").expect(401);
+      await planner
+        .post("/plan-trip")
+        .set("Authorization", employee)
+        .send({ userQuery: "Pune", currency: "other" })
+        .expect(400);
       for (const path of ["/plan-trip", "/plan-trip/stream"]) {
         await planner.post(path).send({ userQuery: "Pune" }).expect(401);
         await planner
           .post(path)
           .set("Authorization", employee)
-          .send({ userQuery: "Pune", userId: "manager" })
+          .send({
+            userQuery: "Pune",
+            userId: "manager",
+            currency: path.endsWith("stream") ? "USD" : undefined,
+          })
           .expect(200);
       }
       await mongoose.connection.db
@@ -82,6 +91,10 @@ test("tenant boundaries, independent approval, simulation and rollback to shadow
         .set("Authorization", employee)
         .expect(200);
       assert.equal(mine.body.history.length, 2);
+      assert.deepEqual(mine.body.history.map((x) => x.currency).sort(), [
+        "INR",
+        "USD",
+      ]);
       assert.ok(
         mine.body.history.every(
           (x) => x.userId === "sam" && x.userQuery === "Pune",

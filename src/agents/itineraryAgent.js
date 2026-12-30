@@ -1,3 +1,4 @@
+import {currencyInstruction} from "../currency.js";
 import Groq from "groq-sdk";
 
 export async function itineraryAgent(state) {
@@ -47,7 +48,7 @@ ${state.hotelResults}
       attempts++;
       const completion = await groq.chat.completions.create({
         messages: [
-          { role: "system", content: "You are an expert travel planner crafting high-end, detailed travel itineraries." },
+          { role: "system", content: currencyInstruction(state.currency) },
           { role: "user", content: prompt }
         ],
         model: process.env.GROQ_MODEL || "openai/gpt-oss-20b",

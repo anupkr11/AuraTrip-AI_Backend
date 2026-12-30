@@ -1,15 +1,17 @@
+import {currencies} from "../currency.js";
 import { runTravelPipeline } from "../graph/travelGraph.js";
 import { TripPlan } from "../models/TripPlan.js";
 
 export const planTrip = async (req, res) => {
-  const { userQuery } = req.body;
+  const { userQuery, currency = "INR" } = req.body;
+  if(!currencies.includes(currency)) return res.status(400).json({error:"Unsupported currency"});
 
   if (typeof userQuery !== "string" || !userQuery.trim()) {
     return res.status(400).json({ error: "userQuery is required." });
   }
 
   try {
-    const finalState = await runTravelPipeline(userQuery);
+    const finalState = await runTravelPipeline(userQuery, undefined, currency);
 
     // Save to database if connected
     let savedRecord = null;
@@ -18,6 +20,7 @@ export const planTrip = async (req, res) => {
         ownerId: req.user._id,
         userId: req.user.username,
         userQuery,
+        currency,
         flightResults: finalState.flightResults,
         hotelResults: finalState.hotelResults,
         itinerary: finalState.itinerary,
@@ -40,7 +43,8 @@ export const planTrip = async (req, res) => {
 };
 
 export const planTripStream = async (req, res) => {
-  const { userQuery } = req.body;
+  const { userQuery, currency = "INR" } = req.body;
+  if(!currencies.includes(currency)) return res.status(400).json({error:"Unsupported currency"});
 
   if (typeof userQuery !== "string" || !userQuery.trim()) {
     return res.status(400).json({ error: "userQuery is required." });
@@ -60,7 +64,7 @@ export const planTripStream = async (req, res) => {
 
     const finalState = await runTravelPipeline(userQuery, (agentName, currentState) => {
       sendEvent("update", { agentName, state: currentState });
-    });
+    }, currency);
 
     // Save to MongoDB
     let savedRecord = null;
@@ -69,6 +73,7 @@ export const planTripStream = async (req, res) => {
         ownerId: req.user._id,
         userId: req.user.username,
         userQuery,
+        currency,
         flightResults: finalState.flightResults,
         hotelResults: finalState.hotelResults,
         itinerary: finalState.itinerary,

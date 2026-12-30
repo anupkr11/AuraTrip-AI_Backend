@@ -5,6 +5,7 @@ const tripPlanSchema = new mongoose.Schema(
     ownerId: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true },
     userId: { type: String, required: true },
     userQuery: { type: String, required: true },
+    currency: String,
     flightResults: { type: String, default: "" },
     hotelResults: { type: String, default: "" },
     itinerary: { type: String, default: "" },

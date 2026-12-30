@@ -4,8 +4,8 @@ import { hotelAgent } from "../agents/hotelAgent.js";
 import { itineraryAgent } from "../agents/itineraryAgent.js";
 import { finalAgent } from "../agents/finalAgent.js";
 
-export async function runTravelPipeline(userQuery, onUpdateCallback) {
-  const stream = await graph.stream({userQuery}, {streamMode:'updates'});
+export async function runTravelPipeline(userQuery, onUpdateCallback, currency = "INR") {
+  const stream = await graph.stream({userQuery, currency}, {streamMode:'updates'});
   let state;
   for await (const update of stream) {
     for (const [name, result] of Object.entries(update)) {
@@ -20,6 +20,7 @@ export async function runTravelPipeline(userQuery, onUpdateCallback) {
 export function buildLangGraph() {
   const workflow = new StateGraph({
     channels: {
+      currency: { value: (x,y) => y ?? x, default: () => "INR" },
       userQuery: { value: (x, y) => y ?? x, default: () => "" },
       flightResults: { value: (x, y) => y ?? x, default: () => "" },
       hotelResults: { value: (x, y) => y ?? x, default: () => "" },
