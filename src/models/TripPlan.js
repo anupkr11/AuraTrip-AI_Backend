@@ -2,7 +2,8 @@ import mongoose from "mongoose";
 
 const tripPlanSchema = new mongoose.Schema(
   {
-    userId: { type: String, required: true, default: "Anup_user" },
+    ownerId: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true },
+    userId: { type: String, required: true },
     userQuery: { type: String, required: true },
     flightResults: { type: String, default: "" },
     hotelResults: { type: String, default: "" },
@@ -12,5 +13,7 @@ const tripPlanSchema = new mongoose.Schema(
   },
   { timestamps: true }
 );
+
+tripPlanSchema.index({ownerId: 1, createdAt: -1});
 
 export const TripPlan = mongoose.model("TripPlan", tripPlanSchema, "chats");

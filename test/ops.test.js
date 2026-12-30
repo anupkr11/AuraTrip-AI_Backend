@@ -1,3 +1,4 @@
+import tripRoutes from "../src/routes/tripRoutes.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import express from "express";
@@ -59,6 +60,39 @@ test("tenant boundaries, independent approval, simulation and rollback to shadow
       });
       return "Bearer " + jwt.sign({ id: user.id }, process.env.JWT_SECRET);
     }),
+  );
+  await t.test(
+    "planner stores both formats under the authenticated account only",
+    async () => {
+      const planner = request(express().use(express.json()).use(tripRoutes));
+      await planner.get("/history").expect(401);
+      for (const path of ["/plan-trip", "/plan-trip/stream"]) {
+        await planner.post(path).send({ userQuery: "Pune" }).expect(401);
+        await planner
+          .post(path)
+          .set("Authorization", employee)
+          .send({ userQuery: "Pune", userId: "manager" })
+          .expect(200);
+      }
+      await mongoose.connection.db
+        .collection("chats")
+        .insertOne({ userId: "sam", userQuery: "Unverified" });
+      const mine = await planner
+        .get("/history")
+        .set("Authorization", employee)
+        .expect(200);
+      assert.equal(mine.body.history.length, 2);
+      assert.ok(
+        mine.body.history.every(
+          (x) => x.userId === "sam" && x.userQuery === "Pune",
+        ),
+      );
+      const other = await planner
+        .get("/history")
+        .set("Authorization", admin)
+        .expect(200);
+      assert.equal(other.body.history.length, 0);
+    },
   );
   const post = (path, body, token = admin) =>
     request(app).post(path).set("Authorization", token).send(body);

@@ -18,6 +18,8 @@ Use Node 22.15+ and npm. Run `npm ci`, then `npm run pilot`. The API binds to 12
 
 For persistent data set MONGODB_URI and a strong, unique JWT_SECRET, then run `npm start`. Never use production credentials for a pilot. Set OPS_AI=true and GROQ_API_KEY only with authorization to share column names and policy excerpts with Groq. OPS_MODEL overrides the default model. The personal planner separately uses GROQ_API_KEY, TAVILY_API_KEY and AVIATIONSTACK_API_KEY. Flight lookup requires an explicit airport pair such as DEL to BOM. It checks routes, not date-specific fares.
 
+The planner uses Groq openai/gpt-oss-20b by default. Override with GROQ_MODEL. Both trip endpoints and history require a verified account. Old username-only records stay in MongoDB and are excluded because their ownership cannot be verified.
+
 Use the token from POST /api/auth/login as a Bearer token. Operations paths below are relative to /api/ops.
 
 | Method and path | Behavior |
