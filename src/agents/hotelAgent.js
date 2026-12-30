@@ -6,7 +6,6 @@ export async function hotelAgent(state) {
   return {
     ...state,
     hotelResults: hotelResults,
-    llmCalls: (state.llmCalls || 0) + 1,
     messages: [
       ...(state.messages || []),
       { role: "assistant", content: "Hotel information fetched successfully." }

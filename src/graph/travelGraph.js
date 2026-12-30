@@ -4,34 +4,15 @@ import { hotelAgent } from "../agents/hotelAgent.js";
 import { itineraryAgent } from "../agents/itineraryAgent.js";
 import { finalAgent } from "../agents/finalAgent.js";
 
-// Execute agents sequentially with event notifications for real-time SSE streaming
 export async function runTravelPipeline(userQuery, onUpdateCallback) {
-  let state = {
-    userQuery,
-    flightResults: "",
-    hotelResults: "",
-    itinerary: "",
-    finalResponse: "",
-    llmCalls: 0,
-    messages: []
-  };
-
-  // Step 1: Flight Agent
-  state = await flightAgent(state);
-  if (onUpdateCallback) onUpdateCallback("flight_agent", state);
-
-  // Step 2: Hotel Agent
-  state = await hotelAgent(state);
-  if (onUpdateCallback) onUpdateCallback("hotel_agent", state);
-
-  // Step 3: Itinerary Agent
-  state = await itineraryAgent(state);
-  if (onUpdateCallback) onUpdateCallback("itinerary_agent", state);
-
-  // Step 4: Final Agent
-  state = await finalAgent(state);
-  if (onUpdateCallback) onUpdateCallback("final_agent", state);
-
+  const stream = await graph.stream({userQuery}, {streamMode:'updates'});
+  let state;
+  for await (const update of stream) {
+    for (const [name, result] of Object.entries(update)) {
+      state = result;
+      onUpdateCallback?.(name, state);
+    }
+  }
   return state;
 }
 
@@ -45,7 +26,7 @@ export function buildLangGraph() {
       itinerary: { value: (x, y) => y ?? x, default: () => "" },
       finalResponse: { value: (x, y) => y ?? x, default: () => "" },
       llmCalls: { value: (x, y) => y ?? x, default: () => 0 },
-      messages: { value: (x, y) => x.concat(y), default: () => [] }
+      messages: { value: (x, y) => y ?? x, default: () => [] }
     }
   });
 
@@ -62,3 +43,5 @@ export function buildLangGraph() {
 
   return workflow.compile();
 }
+
+const graph = buildLangGraph();

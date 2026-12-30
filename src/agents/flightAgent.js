@@ -6,7 +6,6 @@ export async function flightAgent(state) {
   return {
     ...state,
     flightResults: flightData,
-    llmCalls: (state.llmCalls || 0) + 1,
     messages: [
       ...(state.messages || []),
       { role: "assistant", content: "Flight results fetched successfully." }

@@ -4,15 +4,16 @@ export async function searchFlights(query) {
   const apiKey = process.env.AVIATIONSTACK_API_KEY;
 
   if (!apiKey || apiKey.includes("your_aviationstack_api_key")) {
-    console.warn("⚠️ AviationStack API key not set. Returning sample mock flight results.");
-    return `Airline: All Nippon Airways (ANA) | Flight: NH837 | Departure: HND (Tokyo) -> Arrival: SIN (Singapore) | Status: Scheduled | Price Est: $450
-Airline: Japan Airlines (JAL) | Flight: JL712 | Departure: NRT (Tokyo) -> Arrival: BKK (Bangkok) | Status: Active | Price Est: $520
-Airline: Singapore Airlines | Flight: SQ637 | Departure: KIX (Osaka) -> Arrival: SIN (Singapore) | Status: Scheduled | Price Est: $480`;
+    console.warn("⚠️ AviationStack API key not set. Skipping lookup.");
+    return "Flight lookup disabled. No verified flights.";
   }
 
+  const route = query.match(/\b([A-Z]{3})\s*(?:->|→|to|-)\s*([A-Z]{3})\b/);
+  if (!route) return "No verified flights. Specify airport codes like DEL to BOM.";
   try {
-    const response = await axios.get("http://api.aviationstack.com/v1/flights", {
+    const response = await axios.get("https://api.aviationstack.com/v1/flights", {
       params: {
+        dep_iata: route[1], arr_iata: route[2],
         access_key: apiKey,
         limit: 5,
       },

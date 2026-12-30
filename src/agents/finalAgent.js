@@ -1,6 +1,7 @@
 import Groq from "groq-sdk";
 
 export async function finalAgent(state) {
+  let attempts = 0;
   const apiKey = process.env.GROQ_API_KEY;
 
   const finalPrompt = `Generate a cohesive, beautifully formatted final travel response combining flight recommendations, hotel choices, and the day-by-day itinerary into a unified travel plan.
@@ -39,6 +40,7 @@ ${state.itinerary}
   } else {
     try {
       const groq = new Groq({ apiKey });
+      attempts++;
       const completion = await groq.chat.completions.create({
         messages: [
           { role: "user", content: finalPrompt }
@@ -55,7 +57,7 @@ ${state.itinerary}
   return {
     ...state,
     finalResponse: finalResponseText,
-    llmCalls: (state.llmCalls || 0) + 1,
+    llmCalls: (state.llmCalls || 0) + attempts,
     messages: [
       ...(state.messages || []),
       { role: "assistant", content: finalResponseText }

@@ -1,6 +1,7 @@
 import Groq from "groq-sdk";
 
 export async function itineraryAgent(state) {
+  let attempts = 0;
   const apiKey = process.env.GROQ_API_KEY;
 
   const prompt = `Create a detailed travel itinerary based on the user's request, flight options, and hotel options.
@@ -19,7 +20,7 @@ ${state.hotelResults}
 
   if (!apiKey || apiKey.includes("your_groq_api_key")) {
     console.warn("⚠️ Groq API key not set. Generating standard structured itinerary mock response.");
-    itineraryText = `### 📅 Recommended Itinerary for ${state.userQuery}
+    itineraryText = `### Sample only · Recommended Itinerary for ${state.userQuery}
 
 **Day 1: Arrival & Exploration**
 - Morning: Land at destination, transfer to hotel and check-in.
@@ -43,6 +44,7 @@ ${state.hotelResults}
   } else {
     try {
       const groq = new Groq({ apiKey });
+      attempts++;
       const completion = await groq.chat.completions.create({
         messages: [
           { role: "system", content: "You are an expert travel planner crafting high-end, detailed travel itineraries." },
@@ -60,7 +62,7 @@ ${state.hotelResults}
   return {
     ...state,
     itinerary: itineraryText,
-    llmCalls: (state.llmCalls || 0) + 1,
+    llmCalls: (state.llmCalls || 0) + attempts,
     messages: [
       ...(state.messages || []),
       { role: "assistant", content: itineraryText }
